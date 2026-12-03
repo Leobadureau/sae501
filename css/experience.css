@@ -544,6 +544,10 @@ body.inventory-open::after {
   pointer-events: auto;
 }
 
+.campfire-test {
+  top: max(62px, calc(env(safe-area-inset-top) + 46px));
+}
+
 .music-toggle[hidden] {
   display: none;
 }

@@ -5,7 +5,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { SplatMesh, SparkControls, SparkXr, utils } from "@sparkjsdev/spark";
 import { addModelGlow, convertToBasicMaterials, waitForModelTextures } from "./model-materials.js";
 import { createMarkerDetection } from "./marker-detection.js?v=lower-scan-latency-20261116";
-import { createAudioSystem } from "./audio.js?v=fr3-sheep-fade-20261118";
+import { createAudioSystem } from "./audio.js?v=campfire-story";
+import { createCampfireStory } from "./campfire-story.js?v=canvas-smoke-v5b";
 import { createInteractionSystem } from "./interactions.js?v=vr-map-overlay-hands-20261118";
 import { createNarrativeController } from "./narrative.js?v=glb-held-item-20261118";
 import { createInventorySystem } from "./inventory.js?v=held-map-dismiss-20261118";
@@ -54,6 +55,10 @@ function showXrTip(step) {
 }
 const audio = createAudioSystem({ THREE, audioListener, scene, renderer, musicToggle });
 let inventory = null;
+let campfireStory = null;
+const campfireTest = document.getElementById("campfire-test");
+const localPreview = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+campfireTest?.addEventListener("click", () => campfireStory?.preview());
 const markerTracker = createMarkerDetection({
   markerOverlay,
   renderer,
@@ -978,6 +983,7 @@ async function loadMesh(mesh) {
     loadedModels.set(mesh.filename, model);
     if (mesh.fireAnimation) {
       playAmbientAnimation(model, mesh.fireAnimation.clip);
+      campfireStory = createCampfireStory(scene, model);
       if (mesh.fireAnimation.faceCamera) {
         cameraFacingFires.add(model);
       }
@@ -1505,7 +1511,13 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
     renderEnabled = false;
   }
 
+  if (campfireTest && localPreview) {
+    campfireTest.hidden = !campfireStory || renderer.domElement.style.display === "none"
+      || renderer.xr.isPresenting || (loadingOverlay && !loadingOverlay.hidden);
+  }
+
   if ((renderEnabled || xr.session || ambientAnimationFrame) && renderer.domElement.style.display !== "none") {
+    campfireStory?.update(animationDelta, camera, audio.getFr3Time(), renderer.xr.isPresenting);
     syncHeldNarrativeMapOverlay();
     renderer.render(scene, camera);
     if (renderer.xr.isPresenting) {

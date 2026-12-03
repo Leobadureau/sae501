@@ -9,6 +9,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
   const pendingTriggeredSounds = new Set();
   const activeNarrationSounds = new Set();
   let narrationBuffers = [];
+  let fr3StartedAt = null;
   let musicMuted = false;
   let revealSoundsScheduled = false;
   let fr3SoundsScheduled = false;
@@ -162,6 +163,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
       sound.onEnded = () => {
         handleThreeEnded();
         activeNarrationSounds.delete(sound);
+        if (index === 2) fr3StartedAt = null;
         model.remove(sound);
         sound.disconnect();
         resolve();
@@ -172,7 +174,10 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
           return;
         }
         sound.play();
-        if (index === 2) scheduleFr3Sounds(sound._startedAt);
+        if (index === 2) {
+          fr3StartedAt = sound._startedAt;
+          scheduleFr3Sounds(fr3StartedAt);
+        }
       };
       start();
     });
@@ -284,6 +289,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
     loadNarration,
     onWorldHidden: () => setWorldVisible(false),
     playNarration,
+    getFr3Time: () => fr3StartedAt === null ? null : audioListener.context.currentTime - fr3StartedAt,
     scheduleRevealSounds,
     startShepherdFootsteps,
     startShepherdSpeech,
