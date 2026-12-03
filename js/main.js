@@ -5,7 +5,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { SplatMesh, SparkControls, SparkXr, utils } from "@sparkjsdev/spark";
 import { addModelGlow, convertToBasicMaterials, waitForModelTextures } from "./model-materials.js";
 import { createMarkerDetection } from "./marker-detection.js?v=lower-scan-latency-20261116";
-import { createAudioSystem } from "./audio.js?v=campfire-story";
+import { createAudioSystem } from "./audio.js?v=seven-figures";
+import { createSevenFigures } from "./seven-figures.js?v=rising-clearing-fog";
 import { createCampfireStory } from "./campfire-story.js?v=canvas-smoke-v5b";
 import { createInteractionSystem } from "./interactions.js?v=vr-map-overlay-hands-20261118";
 import { createNarrativeController } from "./narrative.js?v=glb-held-item-20261118";
@@ -55,10 +56,15 @@ function showXrTip(step) {
 }
 const audio = createAudioSystem({ THREE, audioListener, scene, renderer, musicToggle });
 let inventory = null;
+const sevenFigures = createSevenFigures(scene, audioListener, audio);
+const sevenFiguresTest = document.getElementById("seven-figures-test");
 let campfireStory = null;
 const campfireTest = document.getElementById("campfire-test");
 const localPreview = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 campfireTest?.addEventListener("click", () => campfireStory?.preview());
+if (localPreview) {
+  sevenFiguresTest?.addEventListener("click", () => sevenFigures.preview(performance.now() / 1000));
+}
 const markerTracker = createMarkerDetection({
   markerOverlay,
   renderer,
@@ -1516,7 +1522,13 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
       || renderer.xr.isPresenting || (loadingOverlay && !loadingOverlay.hidden);
   }
 
-  if ((renderEnabled || xr.session || ambientAnimationFrame) && renderer.domElement.style.display !== "none") {
+  const worldVisible = renderer.domElement.style.display !== "none";
+  if (sevenFiguresTest && localPreview) {
+    sevenFiguresTest.hidden = !worldVisible || renderer.xr.isPresenting
+      || (loadingOverlay && !loadingOverlay.hidden);
+  }
+  const sevenFiguresFrame = sevenFigures.update(now / 1000, audio.getFr4Time(), worldVisible);
+  if ((renderEnabled || xr.session || ambientAnimationFrame || sevenFiguresFrame) && worldVisible) {
     campfireStory?.update(animationDelta, camera, audio.getFr3Time(), renderer.xr.isPresenting);
     syncHeldNarrativeMapOverlay();
     renderer.render(scene, camera);

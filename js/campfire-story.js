@@ -133,12 +133,13 @@ function createVision(divisor) {
     shade.drawImage(landscape.canvas, 0, 0);
     shade.save();
     shade.scale(1 / divisor, 1 / divisor);
+    const animalOpacity = .67;
     const shift = 48 - clamp((elapsed - 3) / 10) * 115;
     for (let j = 0; j < 3; j++) {
       const x = 160 + j * 105 + shift;
-      animal(shade, x, ground(x) - 37, .72 + (j % 2) * .08, elapsed * 7 + j * 1.8);
+      animal(shade, x, ground(x) - 37, .72 + (j % 2) * .08, elapsed * 7 + j * 1.8, false, animalOpacity);
     }
-    const dogOpacity = smooth((elapsed - 10) / .45);
+    const dogOpacity = animalOpacity * smooth((elapsed - 10) / .45);
     if (dogOpacity > 0) {
       const x = 485 + shift;
       animal(shade, x, ground(x) - 42, .83, elapsed * 9, true, dogOpacity);

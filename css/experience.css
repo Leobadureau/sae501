@@ -548,6 +548,10 @@ body.inventory-open::after {
   top: max(62px, calc(env(safe-area-inset-top) + 46px));
 }
 
+.seven-figures-test {
+  top: max(108px, calc(env(safe-area-inset-top) + 92px));
+}
+
 .music-toggle[hidden] {
   display: none;
 }

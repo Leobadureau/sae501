@@ -10,6 +10,8 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
   const activeNarrationSounds = new Set();
   let narrationBuffers = [];
   let fr3StartedAt = null;
+  let fr4StartedAt = null;
+  let musicDucking = 1;
   let musicMuted = false;
   let revealSoundsScheduled = false;
   let fr3SoundsScheduled = false;
@@ -164,6 +166,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
         handleThreeEnded();
         activeNarrationSounds.delete(sound);
         if (index === 2) fr3StartedAt = null;
+        if (index === 3) fr4StartedAt = null;
         model.remove(sound);
         sound.disconnect();
         resolve();
@@ -178,6 +181,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
           fr3StartedAt = sound._startedAt;
           scheduleFr3Sounds(fr3StartedAt);
         }
+        if (index === 3) fr4StartedAt = sound._startedAt;
       };
       start();
     });
@@ -260,7 +264,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
       loader.loadAsync(`${baseUrl}/${config.filename}`)
         .then((buffer) => {
           sound.setBuffer(buffer);
-          if (musicMuted) sound.setVolume(0);
+          if (config.category === "music") sound.setVolume(musicMuted ? 0 : (config.volume ?? 1) * musicDucking);
           if (audioHasUserGesture) startReadySounds();
         })
         .catch((error) => {
@@ -269,12 +273,22 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
     }
   }
 
+  function updateMusicVolume() {
+    for (const { sound, volume } of musicSounds) {
+      sound.setVolume(musicMuted ? 0 : volume * musicDucking);
+    }
+  }
+
+  function setMusicDucking(multiplier) {
+    if (musicDucking === multiplier) return;
+    musicDucking = multiplier;
+    updateMusicVolume();
+  }
+
   renderer.domElement.addEventListener("pointerdown", unlockSpatialAudio);
   musicToggle?.addEventListener("click", () => {
     musicMuted = !musicMuted;
-    for (const { sound, volume } of musicSounds) {
-      sound.setVolume(musicMuted ? 0 : volume);
-    }
+    updateMusicVolume();
     musicToggle.setAttribute("aria-pressed", String(musicMuted));
     musicToggle.textContent = musicMuted ? "Activer la musique" : "Couper la musique";
     unlockSpatialAudio();
@@ -290,6 +304,8 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
     onWorldHidden: () => setWorldVisible(false),
     playNarration,
     getFr3Time: () => fr3StartedAt === null ? null : audioListener.context.currentTime - fr3StartedAt,
+    getFr4Time: () => fr4StartedAt === null ? null : audioListener.context.currentTime - fr4StartedAt,
+    setMusicDucking,
     scheduleRevealSounds,
     startShepherdFootsteps,
     startShepherdSpeech,
