@@ -225,7 +225,7 @@ export function createCinematicMode({
       await animateCamera(new Three.Vector3(-1.0, 1.65, -5.9), fireTarget, 2.5, token);
       campfireStory?.preview?.();
       if (shepherd && audio?.playNarration) {
-        void audio.playNarration(2, shepherd).catch((error) => {
+        void audio.playNarration(2, shepherd, { duration: 12, scheduleCues: false }).catch((error) => {
           console.warn("Narration FR_3 indisponible pendant le trailer.", error);
         });
       }
@@ -241,7 +241,7 @@ export function createCinematicMode({
       await animateCamera(new Three.Vector3(-4.8, 2.4, -3.6), clearing, 2.5, token);
       sevenFigures?.preview?.(performance.now() / 1000);
       if (shepherd && audio?.playNarration) {
-        void audio.playNarration(3, shepherd).catch((error) => {
+        void audio.playNarration(3, shepherd, { duration: 12 }).catch((error) => {
           console.warn("Narration FR_4 indisponible pendant le trailer.", error);
         });
       }
@@ -290,6 +290,7 @@ export function createCinematicMode({
     ensureActive();
     currentScene = targetIndex;
     paused = false;
+    if (pauseButton) pauseButton.textContent = "Pause";
     sequenceRunning = true;
     resetVisualState();
     updateSceneButtons();
