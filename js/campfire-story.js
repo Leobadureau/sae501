@@ -285,5 +285,9 @@ export function createCampfireStory(scene, fire) {
     map.needsUpdate = true;
   }
 
-  return { update, preview: () => { previewAt = time; } };
+  return {
+    update,
+    preview: () => { previewAt = time; },
+    stopPreview: () => { previewAt = null; previousAudioElapsed = -1; releaseAt = null; },
+  };
 }
