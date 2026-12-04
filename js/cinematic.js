@@ -104,8 +104,12 @@ export function createCinematicMode({
     renderer.setClearAlpha(1);
     document.body.classList.add("cinematic-active");
     panel.hidden = false;
-    audio?.unlockSpatialAudio?.();
-    audio?.activateWorld?.();
+    try { audio?.unlockSpatialAudio?.(); } catch (error) {
+      console.warn("Déverrouillage audio indisponible en mode cinématique.", error);
+    }
+    try { audio?.activateWorld?.(); } catch (error) {
+      console.warn("Activation audio indisponible en mode cinématique.", error);
+    }
   }
 
   function restoreCamera() {
@@ -374,14 +378,21 @@ export function createCinematicMode({
   }
 
   function open() {
+    if (panel) panel.hidden = false;
     ensureActive();
-    panel.hidden = false;
     setStatus("Choisissez une séquence ou lancez le trailer complet.");
   }
 
   launchButton?.addEventListener("click", (event) => {
-    enterPcMode?.(event);
+    // Afficher immédiatement les commandes : une erreur lors du passage en mode PC
+    // ne doit pas rendre le bouton totalement inerte.
     open();
+    try {
+      enterPcMode?.(event);
+    } catch (error) {
+      console.error("Impossible de basculer automatiquement en mode PC.", error);
+      setStatus("Commandes ouvertes. Le passage en mode PC a rencontré une erreur.");
+    }
   });
   closeButton?.addEventListener("click", () => stop(true));
   playButton?.addEventListener("click", () => void playAll());
