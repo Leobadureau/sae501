@@ -179,6 +179,15 @@
 
     <div id="pc-held-map" class="pc-held-map" aria-hidden="true" hidden></div>
 
+    <script>
+      // Le bouton doit fonctionner même pendant le téléchargement des modules et du monde 3D.
+      document.getElementById("cinematic-launch")?.addEventListener("click", (event) => {
+        event.preventDefault();
+        const url = new URL(window.location.href);
+        url.searchParams.set("cinematic", "1");
+        window.location.assign(url.href);
+      });
+    </script>
     <script type="module" src="./js/main.js?v=rising-clearing-fog"></script>
     <script type="module" src="./js/home.js?v=code-structure-20261116"></script>
 
