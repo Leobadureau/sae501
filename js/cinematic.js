@@ -52,6 +52,9 @@ export function createCinematicMode({
   let runId = 0;
   let snapshot = null;
   let sequenceRunning = false;
+  const initialShepherd = getShepherd?.();
+  const shepherdBasePosition = initialShepherd?.position.clone() ?? new Three.Vector3(-1.5, 0.2, -9.3);
+  const shepherdBaseQuaternion = initialShepherd?.quaternion.clone() ?? new Three.Quaternion(0, 0.4, 0, 0.7071);
 
   function setStatus(message) {
     if (status) status.textContent = message;
@@ -122,7 +125,11 @@ export function createCinematicMode({
     campfireStory?.stopPreview?.();
     sevenFigures?.stopPreview?.();
     const shepherd = getShepherd?.();
-    if (shepherd) shepherd.visible = false;
+    if (shepherd) {
+      shepherd.visible = false;
+      shepherd.position.copy(shepherdBasePosition);
+      shepherd.quaternion.copy(shepherdBaseQuaternion);
+    }
     const collectible = getCollectible?.();
     if (collectible) collectible.visible = false;
     document.body.classList.remove("cinematic-fade-out");
@@ -157,8 +164,8 @@ export function createCinematicMode({
   }
 
   async function animateCamera(position, target, seconds, token) {
-    const startPosition = localFrame.position.clone();
-    const startQuaternion = localFrame.quaternion.clone();
+    const startPosition = camera.getWorldPosition(new Three.Vector3());
+    const startQuaternion = camera.getWorldQuaternion(new Three.Quaternion());
     const endPosition = position.clone();
     const endQuaternion = lookQuaternion(endPosition, target);
     let elapsed = 0;
@@ -210,7 +217,8 @@ export function createCinematicMode({
       resetVisualState();
       if (shepherd) {
         shepherd.visible = true;
-        shepherd.position.set(-1.5, 0.2, -9.3);
+        shepherd.position.copy(shepherdBasePosition);
+        shepherd.quaternion.copy(shepherdBaseQuaternion);
       }
       const target = shepherdPosition().add(new Three.Vector3(0, 1.15, 0));
       await animateCamera(new Three.Vector3(-4.3, 2.25, -6.5), target, 2.5, token);
