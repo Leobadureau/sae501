@@ -277,6 +277,17 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
     }
   }
 
+  function stopNarrations() {
+    for (const sound of [...activeNarrationSounds]) {
+      if (sound.isPlaying) sound.stop();
+      sound.parent?.remove(sound);
+      sound.disconnect();
+      activeNarrationSounds.delete(sound);
+    }
+    fr3StartedAt = null;
+    fr4StartedAt = null;
+  }
+
   function updateMusicVolume() {
     for (const { sound, volume } of musicSounds) {
       sound.setVolume(musicMuted ? 0 : volume * musicDucking);
@@ -307,6 +318,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
     loadNarration,
     onWorldHidden: () => setWorldVisible(false),
     playNarration,
+    stopNarrations,
     getFr3Time: () => fr3StartedAt === null ? null : audioListener.context.currentTime - fr3StartedAt,
     getFr4Time: () => fr4StartedAt === null ? null : audioListener.context.currentTime - fr4StartedAt,
     setMusicDucking,
