@@ -43,6 +43,11 @@ const arModeButton = document.getElementById("ar-mode");
 const musicToggle = document.getElementById("music-toggle");
 const xrButton = document.getElementById("vr-button");
 const xrStatus = document.getElementById("xr-status");
+let cinematic = null;
+let cinematicLaunchPending = false;
+document.getElementById("cinematic-launch")?.addEventListener("click", () => {
+  if (!cinematic) cinematicLaunchPending = true;
+}, { capture: true });
 const xrTipsBanner = createXrTipsBanner(THREE, camera);
 const xrTipMessages = {
   1: "Pincez la sacoche pour la saisir.",
@@ -1213,7 +1218,7 @@ inventory.setPcActive(markerDetection.pcMode);
 
 let narrationReady = Promise.resolve();
 
-const cinematic = createCinematicMode({
+cinematic = createCinematicMode({
   THREE,
   scene,
   camera,
@@ -1241,7 +1246,9 @@ const cinematic = createCinematicMode({
   enterPcMode,
 });
 
-if (startParams.has("cinematic")) {
+if (startParams.has("cinematic") || cinematicLaunchPending) {
+  cinematicLaunchPending = false;
+  enterPcMode();
   cinematic.open();
 }
 
