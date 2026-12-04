@@ -885,6 +885,10 @@ function pickUpNarrativeBag(bag, controller = null) {
 function showCollectibleCard() {
   const shepherd = loadedModels.get("assets/models/old man 3d model/tripo_convert_ad709b62-a73c-451d-b686-15168f7a6180.fbx");
   if (!shepherd) return;
+  if (collectibleModel) {
+    collectibleModel.visible = true;
+    return;
+  }
   const texture = new THREE.TextureLoader().load("./assets/images/Carte_Berger.jpg");
   texture.colorSpace = THREE.SRGBColorSpace;
   collectibleModel = new THREE.Group();
