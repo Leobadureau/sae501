@@ -1221,6 +1221,13 @@ const cinematic = createCinematicMode({
   getCollectible: () => collectibleModel,
   showCollectible: showCollectibleCard,
   playShepherdEntrance: (model) => {
+    for (const mixer of [...activeAnimationMixers]) {
+      if (mixer.getRoot() !== model) continue;
+      mixer.stopAllAction();
+      activeAnimationMixers.delete(mixer);
+      activeWalks.delete(mixer);
+    }
+    shepherdAnimationStates.delete(model);
     model.userData.arrivalTarget = model.position.clone();
     model.userData.arrivalPrepared = false;
     return playShepherdAnimation(model);
