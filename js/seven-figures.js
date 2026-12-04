@@ -254,6 +254,9 @@ export function createSevenFigures(scene, listener, audio) {
       previewStart = now;
       audio.unlockSpatialAudio();
     },
+    stopPreview() {
+      previewStart = null;
+    },
     update(now, narrationTime, worldVisible) {
       const cueDuration = FLEE - APPEAR;
       const narrationElapsed = (narrationTime ?? -1) - APPEAR;
