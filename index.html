@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="./css/styles.css" />
     <link rel="stylesheet" href="./css/experience.css?v=seven-figures" />
     <link rel="stylesheet" href="./css/home.css" />
+    <link rel="stylesheet" href="./css/cinematic.css?v=cinematic-trailer-01" />
 
     <script type="importmap">
       {
@@ -52,6 +53,7 @@
               <span>VR</span>
             </button>
           </div>
+          <button id="cinematic-launch" class="cinematic-launch" type="button"><span aria-hidden="true">▶</span> Mode cinématique · Trailer</button>
 
           <section class="language-picker" aria-label="Choix de la langue">
             <div class="language-heading"><span></span><p data-copy="language">LANGUE</p><span></span></div>
@@ -147,6 +149,33 @@
       </div>
 
     </div>
+
+
+      <section id="cinematic-panel" class="cinematic-panel" aria-label="Commandes du mode cinématique" hidden>
+        <div class="cinematic-topline">
+          <p class="cinematic-eyebrow">ALDILÀ · MODE CINÉMATIQUE</p>
+          <p id="cinematic-status" class="cinematic-status">Mode cinématique prêt</p>
+        </div>
+        <nav id="cinematic-scenes" class="cinematic-scenes" aria-label="Séquences du trailer">
+          <button type="button" data-scene-index="0">01 · Monde</button>
+          <button type="button" data-scene-index="1">02 · Berger</button>
+          <button type="button" data-scene-index="2">03 · Fumée</button>
+          <button type="button" data-scene-index="3">04 · Silhouettes</button>
+          <button type="button" data-scene-index="4">05 · Carte</button>
+          <button type="button" data-scene-index="5">06 · Fin</button>
+        </nav>
+        <div class="cinematic-progress"><span id="cinematic-progress"></span></div>
+        <div class="cinematic-toolbar">
+          <button id="cinematic-play" class="cinematic-primary" type="button">▶ Trailer complet</button>
+          <button id="cinematic-pause" type="button">Pause</button>
+          <button id="cinematic-reset" type="button">Recommencer</button>
+          <button id="cinematic-previous" type="button">← Précédent</button>
+          <button id="cinematic-next" type="button">Suivant →</button>
+          <button id="cinematic-hide" type="button">Masquer les commandes (H)</button>
+          <button id="cinematic-close" class="cinematic-close" type="button">Quitter</button>
+        </div>
+      </section>
+      <div id="cinematic-fade" class="cinematic-fade" aria-hidden="true"></div>
 
     <div id="pc-held-map" class="pc-held-map" aria-hidden="true" hidden></div>
 

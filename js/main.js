@@ -12,6 +12,7 @@ import { createInteractionSystem } from "./interactions.js?v=vr-map-overlay-hand
 import { createNarrativeController } from "./narrative.js?v=glb-held-item-20261118";
 import { createInventorySystem } from "./inventory.js?v=held-map-dismiss-20261118";
 import { createXrTipsBanner } from "./xr-tips.js?v=vr-tips-sequence-20261118";
+import { createCinematicMode } from "./cinematic.js?v=cinematic-trailer-01";
 import {
   SPAWN_POSITION,
   PC_CAMERA_HEIGHT_OFFSET,
@@ -129,7 +130,8 @@ function setWorldVisible(visible) {
   updateMarkerOverlay(visible);
 }
 
-const startInPcMode = new URLSearchParams(window.location.search).has("pc");
+const startParams = new URLSearchParams(window.location.search);
+const startInPcMode = startParams.has("pc") || startParams.has("cinematic");
 if (startInPcMode) {
   enterPcMode();
 } else {
@@ -883,6 +885,10 @@ function pickUpNarrativeBag(bag, controller = null) {
 function showCollectibleCard() {
   const shepherd = loadedModels.get("assets/models/old man 3d model/tripo_convert_ad709b62-a73c-451d-b686-15168f7a6180.fbx");
   if (!shepherd) return;
+  if (collectibleModel) {
+    collectibleModel.visible = true;
+    return;
+  }
   const texture = new THREE.TextureLoader().load("./assets/images/Carte_Berger.jpg");
   texture.colorSpace = THREE.SRGBColorSpace;
   collectibleModel = new THREE.Group();
@@ -1204,7 +1210,42 @@ inventory = createInventorySystem({
 });
 interactiveModels.push(...inventory.getInteractiveModels());
 inventory.setPcActive(markerDetection.pcMode);
-narrative.load().catch((error) => {
+
+let narrationReady = Promise.resolve();
+
+const cinematic = createCinematicMode({
+  THREE,
+  scene,
+  camera,
+  localFrame,
+  renderer,
+  getShepherd: () => loadedModels.get("assets/models/old man 3d model/tripo_convert_ad709b62-a73c-451d-b686-15168f7a6180.fbx"),
+  getCollectible: () => collectibleModel,
+  showCollectible: showCollectibleCard,
+  playShepherdEntrance: (model) => {
+    for (const mixer of [...activeAnimationMixers]) {
+      if (mixer.getRoot() !== model) continue;
+      mixer.stopAllAction();
+      activeAnimationMixers.delete(mixer);
+      activeWalks.delete(mixer);
+    }
+    shepherdAnimationStates.delete(model);
+    model.userData.arrivalTarget = model.position.clone();
+    model.userData.arrivalPrepared = false;
+    return playShepherdAnimation(model);
+  },
+  sevenFigures,
+  campfireStory,
+  audio,
+  getNarrationReady: () => narrationReady,
+  enterPcMode,
+});
+
+if (startParams.has("cinematic")) {
+  cinematic.open();
+}
+
+narrationReady = narrative.load().catch((error) => {
   console.error("Impossible de charger les audios de narration.", error);
   if (narrativePrompt && narrativeText) {
     narrativePrompt.hidden = false;
@@ -1498,11 +1539,13 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
     lastMoved = performance.now();
   }
 
-  if (!renderer.xr.isPresenting) controls.update(localFrame, camera);
-  clampSeatedViewPitch();
-  updateMovement(xrFrame);
-  updateSeatedCameraTransition(animationDelta);
-  updateXrInteraction(time, xrFrame);
+  if (!renderer.xr.isPresenting && !cinematic?.isActive()) controls.update(localFrame, camera);
+  if (!cinematic?.isActive()) {
+    clampSeatedViewPitch();
+    updateMovement(xrFrame);
+    updateSeatedCameraTransition(animationDelta);
+    updateXrInteraction(time, xrFrame);
+  }
   updateCameraFacingFires(camera);
 
   const now = performance.now();
@@ -1513,7 +1556,11 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
     lastPos.copy(localFrame.position);
     lastDir.copy(dir);
   }
-  if (!xr.session && (now - lastMoved) > RENDER_TIMEOUT_MS) {
+  if (cinematic?.isActive()) {
+    renderEnabled = true;
+    lastMoved = now;
+  }
+  if (!xr.session && !cinematic?.isActive() && (now - lastMoved) > RENDER_TIMEOUT_MS) {
     renderEnabled = false;
   }
 
