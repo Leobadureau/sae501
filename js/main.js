@@ -1211,6 +1211,8 @@ inventory = createInventorySystem({
 interactiveModels.push(...inventory.getInteractiveModels());
 inventory.setPcActive(markerDetection.pcMode);
 
+let narrationReady = Promise.resolve();
+
 const cinematic = createCinematicMode({
   THREE,
   scene,
@@ -1235,6 +1237,7 @@ const cinematic = createCinematicMode({
   sevenFigures,
   campfireStory,
   audio,
+  getNarrationReady: () => narrationReady,
   enterPcMode,
 });
 
@@ -1242,7 +1245,7 @@ if (startParams.has("cinematic")) {
   cinematic.open();
 }
 
-narrative.load().catch((error) => {
+narrationReady = narrative.load().catch((error) => {
   console.error("Impossible de charger les audios de narration.", error);
   if (narrativePrompt && narrativeText) {
     narrativePrompt.hidden = false;
