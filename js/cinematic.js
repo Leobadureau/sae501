@@ -118,6 +118,9 @@ export function createCinematicMode({
   }
 
   function resetVisualState() {
+    audio?.stopNarrations?.();
+    campfireStory?.stopPreview?.();
+    sevenFigures?.stopPreview?.();
     const shepherd = getShepherd?.();
     if (shepherd) shepherd.visible = false;
     const collectible = getCollectible?.();
@@ -238,6 +241,8 @@ export function createCinematicMode({
     }
 
     if (index === 3) {
+      campfireStory?.stopPreview?.();
+      audio?.stopNarrations?.();
       if (shepherd) shepherd.visible = true;
       setStatus("Apparition des sept silhouettes");
       const clearing = new Three.Vector3(0.4, 1.0, -8.428);
@@ -317,6 +322,7 @@ export function createCinematicMode({
     const token = runId;
     ensureActive();
     paused = false;
+    if (pauseButton) pauseButton.textContent = "Pause";
     sequenceRunning = true;
     resetVisualState();
     for (let index = 0; index < SCENES.length; index += 1) {
