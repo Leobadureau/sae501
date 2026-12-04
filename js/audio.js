@@ -145,7 +145,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
     }
   }
 
-  function playNarration(index, model) {
+  function playNarration(index, model, options = {}) {
     const buffer = narrationBuffers[index];
     if (!buffer || !model) return Promise.reject(new Error(`Narration FR_${index + 1} unavailable.`));
 
@@ -176,10 +176,14 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
           window.setTimeout(start, 100);
           return;
         }
-        sound.play();
+        if (Number.isFinite(options.duration) && options.duration > 0) {
+          sound.play(0, Math.max(0, options.offset ?? 0), options.duration);
+        } else {
+          sound.play();
+        }
         if (index === 2) {
           fr3StartedAt = sound._startedAt;
-          scheduleFr3Sounds(fr3StartedAt);
+          if (options.scheduleCues !== false) scheduleFr3Sounds(fr3StartedAt);
         }
         if (index === 3) fr4StartedAt = sound._startedAt;
       };
