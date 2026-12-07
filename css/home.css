@@ -11,7 +11,7 @@
   padding: 30px 22px;
   background: #171817;
   color: #eee8df;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Bespoke Sans", sans-serif;
   text-align: center;
 }
 
@@ -60,29 +60,15 @@
 }
 
 .brand-mark {
-  width: clamp(104px, 13vw, 168px);
-  height: clamp(76px, 9vw, 112px);
-  margin-bottom: 8px;
+  width: clamp(140px, 17vw, 212px);
+  margin: 0;
   filter: drop-shadow(0 0 16px rgba(255, 242, 223, .15));
 }
 
-.brand-mark svg {
+.brand-mark img {
   display: block;
   width: 100%;
-  height: 100%;
-  fill: #eee7dd;
-}
-
-.mode-content h1 {
-  margin: 0;
-  color: #eee7dd;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(52px, 6vw, 88px);
-  font-weight: 400;
-  letter-spacing: .26em;
-  line-height: 1.12;
-  text-indent: .26em;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, .35);
+  height: auto;
 }
 
 .title-rule {
@@ -126,7 +112,7 @@
   border-radius: 11px;
   background: rgba(31, 30, 29, .27);
   color: #eee7dd;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Zodiak, Georgia, serif;
   font-size: 29px;
   letter-spacing: .16em;
   text-align: center;
@@ -197,7 +183,7 @@
   border-radius: 99px;
   background: rgba(15, 15, 15, .12);
   color: #eee7dd;
-  font: 14px Georgia, "Times New Roman", serif;
+  font: 14px "Bespoke Sans", sans-serif;
   letter-spacing: .18em;
   cursor: pointer;
   transition: color .2s, background .2s, border-color .2s;
@@ -230,7 +216,7 @@
   .mode-content { transform: scale(.84); }
   .mode-buttons { margin-top: 34px; }
   .language-picker { margin-top: 34px; }
-  .brand-mark { height: 72px; margin-bottom: 4px; }
+  .brand-mark { width: min(172px, 25vh); }
   .title-rule { margin-top: 17px; }
   .mode-content .tagline { margin-top: 15px; }
   .mode-button { min-height: 76px; }
@@ -239,8 +225,7 @@
 @media (max-width: 600px) {
   .mode-overlay { padding: 20px 18px; }
   .mode-content { transform: none; }
-  .brand-mark { width: 104px; height: 75px; }
-  .mode-content h1 { font-size: clamp(44px, 12vw, 62px); }
+  .brand-mark { width: min(158px, 25vh); }
   .mode-content .tagline { max-width: 330px; font-size: 19px; }
   .mode-buttons { gap: 12px; margin-top: 46px; }
   .mode-button { width: 46%; min-height: 74px; gap: 11px; padding: 12px 9px; font-size: 23px; }

@@ -1,3 +1,51 @@
+@font-face {
+  font-family: "Bespoke Sans";
+  src: url("../assets/Typo/BespokeSans-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bespoke Sans";
+  src: url("../assets/Typo/BespokeSans-VariableItalic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+button,
+input,
+select,
+textarea,
+kbd {
+  font-family: inherit;
+}
+
+@font-face {
+  font-family: Zodiak;
+  src: url("../assets/Typo/Zodiak-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Zodiak;
+  src: url("../assets/Typo/Zodiak-VariableItalic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+h1, h2, h3, h4, h5, h6,
+.mode-content .tagline,
+.language-heading p,
+.narrative-kicker,
+.collectible-card strong {
+  font-family: Zodiak, Georgia, serif;
+}
+
 
 :root {
   --bg-color: #05090b;
@@ -19,7 +67,7 @@ body {
   overflow: hidden;
   background: var(--bg-color);
   color: var(--text-color);
-  font-family: sans-serif;
+  font-family: "Bespoke Sans", sans-serif;
 }
 
 body {

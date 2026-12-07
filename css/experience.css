@@ -55,7 +55,7 @@
 
 .narrative-prompt p {
   margin: 9px 0 14px;
-  font-family: Georgia, serif;
+  font-family: "Bespoke Sans", sans-serif;
   font-size: 17px;
   letter-spacing: 0.035em;
 }
@@ -291,7 +291,7 @@ body.inventory-open::after {
 
 .inventory-label {
   margin-top: 2px;
-  font: italic clamp(21px, 2.1vw, 34px) Georgia, "Times New Roman", serif;
+  font: italic clamp(21px, 2.1vw, 34px) "Bespoke Sans", sans-serif;
   letter-spacing: 0.015em;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
@@ -337,7 +337,7 @@ body.inventory-open::after {
 }
 
 .collectible-card strong {
-  font: 20px Georgia, serif;
+  font-size: 20px;
   letter-spacing: 0.025em;
 }
 
@@ -538,7 +538,7 @@ body.inventory-open::after {
   border-radius: 6px;
   background: var(--panel-bg);
   color: var(--text-color);
-  font: 13px sans-serif;
+  font: 13px "Bespoke Sans", sans-serif;
   cursor: pointer;
   touch-action: manipulation;
   pointer-events: auto;
@@ -576,7 +576,7 @@ body.inventory-open::after {
     linear-gradient(105deg, #c89455, #f0ce97 27%, #e3bd84 69%, #c18d50);
   box-shadow: 0 9px 24px rgba(0, 0, 0, 0.5), inset 0 0 18px rgba(93, 53, 25, 0.24);
   color: #21170f;
-  font: 600 19px/1.2 Georgia, "Times New Roman", serif;
+  font: 600 19px/1.2 "Bespoke Sans", sans-serif;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-shadow: 0 1px rgba(255, 237, 202, 0.42);
@@ -592,7 +592,7 @@ body.inventory-open::after {
   top: 50%;
   right: 32px;
   transform: translateY(-50%);
-  font: 400 30px/1 Georgia, "Times New Roman", serif;
+  font: 400 30px/1 "Bespoke Sans", sans-serif;
   letter-spacing: 0;
   transition: transform 180ms ease;
 }
@@ -644,7 +644,7 @@ body.inventory-open::after {
   max-width: 240px;
   margin: 0;
   color: var(--text-color);
-  font: 14px sans-serif;
+  font: 14px "Bespoke Sans", sans-serif;
   text-align: right;
   text-shadow: 0 1px 3px var(--shadow-color);
 }
@@ -659,7 +659,7 @@ body.inventory-open::after {
   border-radius: 6px;
   background: var(--panel-bg);
   color: var(--text-color);
-  font: 13px/1.5 monospace;
+  font: 13px/1.5 "Bespoke Sans", sans-serif;
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -676,7 +676,7 @@ body.inventory-open::after {
   background: rgba(0, 0, 0, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #fff;
-  font: 600 14px sans-serif;
+  font: 600 14px "Bespoke Sans", sans-serif;
   letter-spacing: 0.02em;
   text-align: center;
   backdrop-filter: blur(4px);
@@ -696,7 +696,7 @@ body.inventory-open::after {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
-  font: 600 13px sans-serif;
+  font: 600 13px "Bespoke Sans", sans-serif;
   cursor: pointer;
   pointer-events: auto;
   transition: background 0.2s ease, border-color 0.2s ease;
