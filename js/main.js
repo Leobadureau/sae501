@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { SplatMesh, SparkControls, SparkXr, utils } from "@sparkjsdev/spark";
-import { addModelGlow, convertToBasicMaterials, waitForModelTextures } from "./model-materials.js";
+import { addModelGlow, convertToBasicMaterials, convertToShepherdMaterials, waitForModelTextures } from "./model-materials.js?v=campfire-light-v2";
 import { createMarkerDetection } from "./marker-detection.js?v=lower-scan-latency-20261116";
 import { createAudioSystem } from "./audio.js?v=seven-figures";
 import { createSevenFigures } from "./seven-figures.js?v=rising-clearing-fog";
@@ -59,6 +59,8 @@ let inventory = null;
 const sevenFigures = createSevenFigures(scene, audioListener, audio);
 const sevenFiguresTest = document.getElementById("seven-figures-test");
 let campfireStory = null;
+const CAMPFIRE_LIGHT_INTENSITY = 28;
+const campfireLight = new THREE.PointLight(0xff8c32, CAMPFIRE_LIGHT_INTENSITY, 5.5, 2);
 const campfireTest = document.getElementById("campfire-test");
 const localPreview = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 campfireTest?.addEventListener("click", () => campfireStory?.preview());
@@ -955,8 +957,11 @@ async function loadMesh(mesh) {
     await waitForModelTextures(model);
 
     model.userData.filename = mesh.filename;
+    const isShepherd = mesh.filename.includes("old man 3d model");
     if (mesh.fireAnimation) {
       configureAnimatedFire(model, mesh.fireAnimation);
+    } else if (isShepherd) {
+      convertToShepherdMaterials(model);
     } else {
       convertToBasicMaterials(model);
     }
@@ -990,6 +995,9 @@ async function loadMesh(mesh) {
     if (mesh.fireAnimation) {
       playAmbientAnimation(model, mesh.fireAnimation.clip);
       campfireStory = createCampfireStory(scene, model);
+      model.getWorldPosition(campfireLight.position);
+      campfireLight.position.y += 0.42;
+      scene.add(campfireLight);
       if (mesh.fireAnimation.faceCamera) {
         cameraFacingFires.add(model);
       }
@@ -1009,7 +1017,7 @@ async function loadMesh(mesh) {
 
       const bounds = new THREE.Box3().setFromObject(model)
         .applyMatrix4(model.matrixWorld.clone().invert());
-      if (mesh.filename.includes("old man 3d model")) {
+      if (isShepherd) {
         bounds.union(new THREE.Box3(
           new THREE.Vector3(-0.8, 0, -0.7),
           new THREE.Vector3(0.8, 2.2, 0.7)
@@ -1530,6 +1538,14 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
   const sevenFiguresFrame = sevenFigures.update(now / 1000, audio.getFr4Time(), worldVisible);
   if ((renderEnabled || xr.session || ambientAnimationFrame || sevenFiguresFrame) && worldVisible) {
     campfireStory?.update(animationDelta, camera, audio.getFr3Time(), renderer.xr.isPresenting);
+    if (campfireLight.parent) {
+      const seconds = time * 0.001;
+      campfireLight.intensity = CAMPFIRE_LIGHT_INTENSITY * (
+        1 + 0.09 * Math.sin(seconds * 6.7)
+          + 0.05 * Math.sin(seconds * 13.1 + 0.7)
+          + 0.03 * Math.sin(seconds * 21.3 + 2.4)
+      );
+    }
     syncHeldNarrativeMapOverlay();
     renderer.render(scene, camera);
     if (renderer.xr.isPresenting) {

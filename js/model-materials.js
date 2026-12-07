@@ -7,7 +7,7 @@ function extractAlbedoProperties(material) {
   return { color, map: material.map ?? null };
 }
 
-export function convertToBasicMaterials(object) {
+function convertAlbedoMaterials(object, createMaterial) {
   object.traverse((child) => {
     if (!child.isMesh) return;
 
@@ -16,19 +16,31 @@ export function convertToBasicMaterials(object) {
       : [child.material];
 
     if (originalMaterials.length === 0) {
-      child.material = new THREE.MeshBasicMaterial({
-        color: 0x888888,
-        side: THREE.DoubleSide,
-      });
+      child.material = createMaterial({ color: new THREE.Color(0x888888), map: null });
       return;
     }
 
-    const materials = originalMaterials.map((material) => {
-      const { color, map } = extractAlbedoProperties(material);
-      return new THREE.MeshBasicMaterial({ color, map, side: THREE.DoubleSide });
-    });
+    const materials = originalMaterials.map((material) => createMaterial(extractAlbedoProperties(material)));
     child.material = materials.length === 1 ? materials[0] : materials;
   });
+}
+
+export function convertToBasicMaterials(object) {
+  convertAlbedoMaterials(object, ({ color, map }) => new THREE.MeshBasicMaterial({
+    color, map, side: THREE.DoubleSide,
+  }));
+}
+
+export function convertToShepherdMaterials(object) {
+  convertAlbedoMaterials(object, ({ color, map }) => new THREE.MeshLambertMaterial({
+    color,
+    map,
+    // Preserve a faint, textured silhouette on the unlit side.
+    emissive: color,
+    emissiveMap: map,
+    emissiveIntensity: 0.40,
+    side: THREE.DoubleSide,
+  }));
 }
 
 async function waitForTexture(texture) {
