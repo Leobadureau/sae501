@@ -9,11 +9,13 @@ export function createNarrativeController({
   getBag,
   onChange,
   revealShepherd,
-  animateArrival,
+  enterSeatedView,
   pickupBag,
   setBagOwned,
   animateHandoff,
   animateDeparture,
+  animateWrongChoice,
+  setShepherdSpeaking,
   showMap,
   showRope,
   showCollectible,
@@ -34,7 +36,13 @@ export function createNarrativeController({
     await loadingPromise;
     const shepherd = getShepherd();
     if (!shepherd) throw new Error("Le berger n’est pas encore chargé.");
-    await audio.playNarration(index, shepherd);
+    const useTalking = index !== 6;
+    if (useTalking) setShepherdSpeaking?.(shepherd, true);
+    try {
+      await audio.playNarration(index, shepherd);
+    } finally {
+      if (useTalking) setShepherdSpeaking?.(shepherd, false);
+    }
   }
 
   async function beginFromBag(controller = null) {
@@ -50,8 +58,7 @@ export function createNarrativeController({
       stage = "first-line";
       const shepherd = getShepherd();
       revealShepherd(shepherd);
-      const arrival = animateArrival(shepherd, { movePlayer: false });
-      await Promise.all([arrival, play(0)]);
+      await play(0);
       stage = "approach";
       updateView({ label: "Approcher le berger", action: "shepherd" });
       return true;
@@ -109,8 +116,10 @@ export function createNarrativeController({
   }
 
   function playWrongChoice() {
-    if (!getShepherd()) return;
+    const shepherd = getShepherd();
+    if (!shepherd) return;
     busy = true;
+    animateWrongChoice?.(shepherd);
     void play(6)
       .catch((error) => console.error("Impossible de lire FR_erreur.", error))
       .finally(() => { busy = false; });
@@ -123,7 +132,7 @@ export function createNarrativeController({
     try {
       if (stage === "approach") {
         stage = "arrival";
-        await animateArrival(getShepherd(), { movePlayer: true, animateShepherd: false });
+        enterSeatedView();
         stage = "seated-story";
         await play(1);
         stage = "map";

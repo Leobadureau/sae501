@@ -4,12 +4,13 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { SplatMesh, SparkControls, SparkXr, utils } from "@sparkjsdev/spark";
 import { addModelGlow, convertToBasicMaterials, convertToShepherdMaterials, waitForModelTextures } from "./model-materials.js?v=campfire-light-v2";
+import { stopAtObstacle } from "./movement-collision.js";
 import { createMarkerDetection } from "./marker-detection.js?v=lower-scan-latency-20261116";
 import { createAudioSystem } from "./audio.js?v=seven-figures";
 import { createSevenFigures } from "./seven-figures.js?v=rising-clearing-fog";
 import { createCampfireStory } from "./campfire-story.js?v=canvas-smoke-v5b";
 import { createInteractionSystem } from "./interactions.js?v=vr-map-overlay-hands-20261118";
-import { createNarrativeController } from "./narrative.js?v=glb-held-item-20261118";
+import { createNarrativeController } from "./narrative.js?v=shepherd-seated-reveal";
 import { createInventorySystem } from "./inventory.js?v=held-map-dismiss-20261118";
 import { createXrTipsBanner } from "./xr-tips.js?v=vr-tips-sequence-20261118";
 import {
@@ -26,9 +27,11 @@ import {
   audioListener,
   renderer,
   localFrame,
-} from "./scene.js";
+  createWakeOverlay,
+} from "./scene.js?v=soft-eyelids";
 
 const RENDER_TIMEOUT_MS = 5 * 1000;
+const LOAD_NOTICE_MS = 60_000;
 const URL_BASE = ".";
 const XR_RENDER_SCALE = 1.5;
 const markerOverlay = document.getElementById("marker-overlay");
@@ -36,7 +39,9 @@ const modeOverlay = document.getElementById("mode-overlay");
 const loadingOverlay = document.getElementById("loading-overlay");
 const loadingMessage = document.getElementById("loading-message");
 const loadingSpinner = loadingOverlay?.querySelector(".loading-tiles");
-const revealFlash = document.getElementById("reveal-flash");
+const wakeFocus = document.getElementById("wake-focus");
+let loadingNotice;
+let worldAssetsReady = false;
 const pcModeButton = document.getElementById("pc-mode");
 const arModeButton = document.getElementById("ar-mode");
 const musicToggle = document.getElementById("music-toggle");
@@ -59,6 +64,10 @@ let inventory = null;
 const sevenFigures = createSevenFigures(scene, audioListener, audio);
 const sevenFiguresTest = document.getElementById("seven-figures-test");
 let campfireStory = null;
+let campfireObstacle = null;
+const previousPlayerPosition = new THREE.Vector3();
+const xrPlayerTarget = new THREE.Vector3();
+const xrPlayerPosition = new THREE.Vector3();
 const CAMPFIRE_LIGHT_INTENSITY = 28;
 const campfireLight = new THREE.PointLight(0xff8c32, CAMPFIRE_LIGHT_INTENSITY, 5.5, 2);
 const campfireTest = document.getElementById("campfire-test");
@@ -81,23 +90,23 @@ const {
   stop: stopMarkerCamera,
 } = markerTracker;
 
-function playRevealFlash() {
-  if (!revealFlash) return;
-  revealFlash.classList.remove("is-active");
-  void revealFlash.offsetWidth;
-  revealFlash.classList.add("is-active");
-}
-
-revealFlash?.addEventListener("animationend", () => {
-  revealFlash.classList.remove("is-active");
-});
-
 function showLoadingError(message) {
+  clearTimeout(loadingNotice);
+  if (modeOverlay) modeOverlay.hidden = true;
+  if (loadingOverlay) loadingOverlay.hidden = false;
   if (loadingMessage) loadingMessage.textContent = message;
   if (loadingSpinner) loadingSpinner.hidden = true;
 }
 
+function watchWorldLoading() {
+  clearTimeout(loadingNotice);
+  loadingNotice = setTimeout(() => {
+    showLoadingError("Le chargement prend trop de temps. Vérifiez votre connexion ou rechargez la page.");
+  }, LOAD_NOTICE_MS);
+}
+
 function enterPcMode(event) {
+  watchWorldLoading();
   if (event) audio.unlockSpatialAudio();
   markerDetection.pcMode = true;
   markerDetection.locked = true;
@@ -119,6 +128,7 @@ pcModeButton?.addEventListener("click", enterPcMode);
 arModeButton?.addEventListener("click", () => {
   audio.unlockSpatialAudio();
   if (modeOverlay) modeOverlay.hidden = true;
+  if (!worldAssetsReady) watchWorldLoading();
   setupMarkerDetection();
 });
 
@@ -198,7 +208,6 @@ const activeWalks = new Map();
 const activeObjectTransitions = new Set();
 const activeModelFades = new Set();
 const animationClock = new THREE.Clock();
-const SHEPHERD_WALK_DISTANCE = 2.2;
 const ANIMATION_CROSSFADE_DURATION = 0.45;
 let seatedViewActive = false;
 let pendingSeatedTeleport = false;
@@ -336,8 +345,62 @@ function amplifyAnimationRotations(clip, factor) {
   }
 }
 
-function stabilizeWalkRoot(clip) {
-  for (const track of clip.tracks) {
+function softenWalkRotation(track, weight) {
+  const values = track.values;
+  const reference = new THREE.Quaternion().fromArray(values);
+  const pose = new THREE.Quaternion();
+  const average = [0, 0, 0, 0];
+
+  for (let index = 0; index < values.length; index += 4) {
+    pose.fromArray(values, index);
+    // Keep equivalent quaternions on the same hemisphere when averaging.
+    const sign = pose.dot(reference) < 0 ? -1 : 1;
+    for (let component = 0; component < 4; component++) {
+      average[component] += values[index + component] * sign;
+    }
+  }
+
+  reference.fromArray(average).normalize();
+  const blended = new THREE.Quaternion();
+  for (let index = 0; index < values.length; index += 4) {
+    pose.fromArray(values, index);
+    blended.slerpQuaternions(reference, pose, weight).normalize().toArray(values, index);
+  }
+}
+
+function alignShepherdArmSwing(track, duration) {
+  const sampleCount = Math.ceil(duration * 60);
+  const interpolator = track.createInterpolant();
+  const times = [];
+  const values = [];
+
+  // Delay the upper-arm swing so it follows the opposite foot during the stride.
+  for (let index = 0; index <= sampleCount; index++) {
+    const progress = index / sampleCount;
+    const phase = ((index === sampleCount ? 0 : progress) + 0.92) % 1;
+    times.push(progress * duration);
+    values.push(...interpolator.evaluate(phase * duration));
+  }
+
+  const aligned = new THREE.QuaternionKeyframeTrack(track.name, times, values);
+  softenWalkRotation(aligned, 0.72);
+  return aligned;
+}
+
+function prepareShepherdWalkClip(clip) {
+  for (const [index, track] of clip.tracks.entries()) {
+    if (clip.duration > 0 && /(?:Left|Right)Arm\.quaternion$/.test(track.name)) {
+      clip.tracks[index] = alignShepherdArmSwing(track, clip.duration);
+      continue;
+    }
+    if (/(?:UpLeg|Leg|Foot|ToeBase)\.quaternion$/.test(track.name)) {
+      softenWalkRotation(track, 0.65);
+      continue;
+    }
+    if (/(?:Spine[12]?|Neck|Head|Shoulder|Arm|ForeArm|Hand)\.quaternion$/.test(track.name)) {
+      softenWalkRotation(track, 0.55);
+      continue;
+    }
     if (!track.name.endsWith(".position") || !track.name.includes("Hips")) continue;
     const values = track.values;
     if (track.getValueSize() !== 3 || values.length < 3) continue;
@@ -412,44 +475,21 @@ function playAmbientAnimation(model, clipName) {
   ambientAnimationMixers.add(mixer);
 }
 
-function prepareShepherdStandingPose(model) {
-  const walkClip = (model.animations ?? []).find((animation) =>
-    animation.name.toLocaleLowerCase().includes("walk")
-  );
-  if (!walkClip) return;
-
-  const mixer = new THREE.AnimationMixer(model);
-  const walkAction = mixer.clipAction(stabilizeWalkRoot(walkClip.clone()));
-  walkAction.setLoop(THREE.LoopOnce, 1);
-  walkAction.clampWhenFinished = true;
-  walkAction.play();
-  mixer.update(0);
-  walkAction.paused = true;
-  walkAction.time = 0;
-  shepherdAnimationStates.set(model, {
-    mixer,
-    walkClip,
-    walkAction,
-    talkAction: null,
-    prepared: true,
-    departing: false,
-  });
+function crossFadeShepherdSeat(state, nextAction, duration = ANIMATION_CROSSFADE_DURATION) {
+  const current = state?.seatedAction;
+  if (!current || !nextAction || current === nextAction || state.departing) return;
+  nextAction.reset().setEffectiveWeight(1).setEffectiveTimeScale(1)
+    .crossFadeFrom(current, duration, false).play();
+  state.seatedAction = nextAction;
 }
 
-function playShepherdAnimation(model) {
-  let finishArrival;
-  const arrival = new Promise((resolve) => { finishArrival = resolve; });
+function startShepherdSeatedAnimation(model) {
   const clips = model.animations ?? [];
-  if (clips.length === 0) {
-    console.warn(`No animation clips found for ${model.userData.filename}`);
-    finishArrival();
-    return arrival;
-  }
-
   const walkClip = clips.find((animation) =>
     animation.name.toLocaleLowerCase().includes("walk")
   );
-  const talkClip = clips.find((animation) =>
+  const mixamoTalkClip = clips.find((clip) => clip.name === "Sitting");
+  const talkClip = mixamoTalkClip ?? clips.find((animation) =>
     animation.name.toLocaleLowerCase().includes("parler en étant assis")
   );
   if (!walkClip) {
@@ -462,23 +502,10 @@ function playShepherdAnimation(model) {
       `Animation "parler en étant assis.001" not found for ${model.userData.filename}. Available clips: ${clips.map((animation) => animation.name).join(", ")}`
     );
   }
-  if (!walkClip && !talkClip) {
-    finishArrival();
-    return arrival;
-  }
-
-  const finalPosition = model.userData.arrivalTarget?.clone() ?? model.position.clone();
-  const preparedState = shepherdAnimationStates.get(model);
-  const mixer = preparedState?.prepared
-    ? preparedState.mixer
-    : new THREE.AnimationMixer(model);
-  const walkAction = walkClip
-    ? (preparedState?.prepared
-      ? preparedState.walkAction
-      : mixer.clipAction(stabilizeWalkRoot(walkClip.clone())))
-    : null;
+  const mixer = new THREE.AnimationMixer(model);
+  const walkAction = walkClip ? mixer.clipAction(prepareShepherdWalkClip(walkClip.clone())) : null;
   const visibleTalkClip = talkClip?.clone();
-  if (visibleTalkClip) amplifyAnimationRotations(visibleTalkClip, 6);
+  if (visibleTalkClip && !mixamoTalkClip) amplifyAnimationRotations(visibleTalkClip, 6);
   const talkAction = visibleTalkClip
     ? mixer.clipAction(visibleTalkClip)
     : null;
@@ -487,98 +514,54 @@ function playShepherdAnimation(model) {
     walkClip,
     walkAction,
     talkAction,
+    seatedAction: talkAction,
+    disapprovalAction: null,
+    speakingAction: null,
+    speaking: false,
+    nextTalkingAt: Infinity,
     departing: false,
   };
-
-  if (walkAction) {
-    const forward = new THREE.Vector3(0, 0, 1)
-      .applyQuaternion(model.quaternion)
-      .normalize();
-    const startPosition = model.userData.arrivalPrepared
-      ? model.position.clone()
-      : finalPosition.clone().addScaledVector(forward, -SHEPHERD_WALK_DISTANCE);
-    model.userData.arrivalPrepared = false;
-    model.position.copy(startPosition);
-    walkAction.reset();
-    walkAction.setLoop(THREE.LoopOnce, 1);
-    walkAction.clampWhenFinished = true;
-    activeWalks.set(mixer, {
-      model,
-      startPosition,
-      finalPosition,
-      elapsed: 0,
-      duration: walkClip.duration,
-    });
-    walkAction.play();
-    const stopFootsteps = audio.startShepherdFootsteps(model);
-    mixer.addEventListener("finished", (event) => {
-      if (event.action !== walkAction) return;
-      if (animationState.departing) return;
-      if (talkAction) {
-        window.setTimeout(() => {
-          stopFootsteps();
-        }, ANIMATION_CROSSFADE_DURATION * 1000);
-        window.setTimeout(finishArrival, ANIMATION_CROSSFADE_DURATION * 1000);
-      } else {
-        stopFootsteps();
-        finishArrival();
-      }
-    });
-  }
 
   if (talkAction) {
     talkAction.setLoop(THREE.LoopRepeat, Infinity);
     talkAction.clampWhenFinished = true;
 
-    if (!walkAction) {
-      talkAction.play();
-      finishArrival();
+    const createSeatedAction = (name) => {
+      const clip = clips.find((animation) => animation.name === name);
+      if (!clip) return null;
+      const action = mixer.clipAction(clip);
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      return action;
+    };
+    const variationAction = createSeatedAction("Sitting (1)");
+    animationState.disapprovalAction = createSeatedAction("Sitting Disapproval");
+    animationState.speakingAction = createSeatedAction("Talking");
+    let loopsUntilVariation = 5 + Math.floor(Math.random() * 3);
+    if (variationAction) {
+      mixer.addEventListener("loop", ({ action }) => {
+        if (action !== talkAction || animationState.seatedAction !== talkAction || animationState.speaking || animationState.departing) return;
+        if (--loopsUntilVariation > 0) return;
+        loopsUntilVariation = 5 + Math.floor(Math.random() * 3);
+        crossFadeShepherdSeat(animationState, variationAction, 0.8);
+      });
     }
-
-    mixer.addEventListener("finished", (event) => {
-      if (animationState.departing) return;
-      if (event.action === walkAction) {
-        const walk = activeWalks.get(mixer);
-        if (walk) walk.model.position.copy(walk.finalPosition);
-        activeWalks.delete(mixer);
-
-        if (talkAction) {
-          talkAction
-            .crossFadeFrom(walkAction, ANIMATION_CROSSFADE_DURATION, false)
-            .play();
-          console.info(
-            `Shepherd reached destination; playing ${talkClip.name}`
-          );
-          return;
-        }
-      } else if (event.action !== talkAction) {
-        return;
+    mixer.addEventListener("finished", ({ action }) => {
+      if (animationState.seatedAction !== action || animationState.departing) return;
+      if (action === animationState.speakingAction) {
+        animationState.nextTalkingAt = Infinity;
+        crossFadeShepherdSeat(animationState, talkAction);
+      } else if (action === variationAction || action === animationState.disapprovalAction) {
+        if (animationState.speaking) animationState.nextTalkingAt = mixer.time + 7;
+        crossFadeShepherdSeat(animationState, talkAction, action === variationAction ? 0.8 : ANIMATION_CROSSFADE_DURATION);
       }
+    });
 
-      activeWalks.delete(mixer);
-      activeAnimationMixers.delete(mixer);
-      // Keep the final seated pose.
-      renderEnabled = true;
-      lastMoved = performance.now();
-    });
-  } else {
-    mixer.addEventListener("finished", () => {
-      if (animationState.departing) return;
-      activeWalks.delete(mixer);
-      activeAnimationMixers.delete(mixer);
-      mixer.stopAllAction();
-      mixer.uncacheRoot(model);
-      renderEnabled = true;
-      lastMoved = performance.now();
-    });
+    talkAction.play();
+    mixer.update(0);
+    activeAnimationMixers.add(mixer);
   }
-
-  activeAnimationMixers.add(mixer);
   shepherdAnimationStates.set(model, animationState);
-  console.info(
-    `Playing shepherd arrival: ${walkClip?.name ?? "walking unavailable"}${talkClip ? `, then ${talkClip.name} (rotations amplified 6x)` : ""}`
-  );
-  return arrival;
 }
 
 function fadeModelOut(model, duration = 1.1) {
@@ -613,7 +596,7 @@ function playShepherdDeparture(model, bag) {
     bag.visible = true;
   }
 
-  const { walkClip, walkAction, talkAction, mixer } = previous ?? {};
+  const { walkClip, walkAction, seatedAction, mixer } = previous ?? {};
   if (!walkClip || !walkAction || !mixer) {
     return fadeModelOut(model);
   }
@@ -631,7 +614,7 @@ function playShepherdDeparture(model, bag) {
   });
   activeAnimationMixers.add(mixer);
   const stopFootsteps = audio.startShepherdFootsteps(model);
-  walkAction.reset();
+  walkAction.reset().setEffectiveTimeScale(1);
   walkAction.setLoop(THREE.LoopOnce, 1);
   walkAction.clampWhenFinished = true;
 
@@ -648,7 +631,7 @@ function playShepherdDeparture(model, bag) {
       }, 0);
       void fadeModelOut(model).then(resolve);
     });
-    if (talkAction) walkAction.crossFadeFrom(talkAction, 0.65, false).play();
+    if (seatedAction) walkAction.crossFadeFrom(seatedAction, 0.65, false).play();
     else walkAction.play();
   });
 }
@@ -962,6 +945,16 @@ async function loadMesh(mesh) {
       configureAnimatedFire(model, mesh.fireAnimation);
     } else if (isShepherd) {
       convertToShepherdMaterials(model);
+      try {
+        const clipUrl = new URL("../assets/models/old man 3d model/sitting-mixamo.animation.json?v=shepherd-talking", import.meta.url);
+        const response = await fetch(clipUrl);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const seatedClips = (await response.json()).map((clip) => THREE.AnimationClip.parse(clip));
+        if (seatedClips.some((clip) => !clip.validate())) throw new Error("Invalid seated animation");
+        model.animations.push(...seatedClips);
+      } catch (error) {
+        console.warn("Using the original shepherd animation.", error);
+      }
     } else {
       convertToBasicMaterials(model);
     }
@@ -998,6 +991,11 @@ async function loadMesh(mesh) {
       model.getWorldPosition(campfireLight.position);
       campfireLight.position.y += 0.42;
       scene.add(campfireLight);
+      const logs = model.getObjectByName(mesh.fireAnimation.collisionGeometry);
+      if (logs) {
+        campfireObstacle = new THREE.Box3().setFromObject(logs)
+          .expandByVector(new THREE.Vector3(0.23, 0, 0.23));
+      }
       if (mesh.fireAnimation.faceCamera) {
         cameraFacingFires.add(model);
       }
@@ -1058,17 +1056,72 @@ async function loadMesh(mesh) {
   }
 }
 
+const splatsReady = Promise.all(splatMeshes.map((splatMesh) => splatMesh.initialized));
+// Observe a failed splat download even while the other assets are loading.
+splatsReady.catch(() => {});
+
 for (const mesh of meshes) {
   // Prepare hidden characters during loading, before entering the headset.
   await loadMesh(mesh);
 }
 
 try {
-  await Promise.all(splatMeshes.map((splatMesh) => splatMesh.initialized));
+  await splatsReady;
 } catch (error) {
   console.error("Failed to load the 3D scene.", error);
   showLoadingError("Le chargement du monde a échoué. Vérifiez votre connexion, puis rechargez la page.");
   throw error;
+}
+
+worldAssetsReady = true;
+if (!markerDetection.pcMode) {
+  clearTimeout(loadingNotice);
+  if (loadingOverlay) loadingOverlay.hidden = true;
+}
+
+const renderWakeOverlay = createWakeOverlay();
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let bagWake = null;
+
+function renderBagWake(now, immersive) {
+  if (!bagWake) return;
+  bagWake.elapsed += Math.min(120, Math.max(0, now - (bagWake.lastFrameAt ?? now)));
+  bagWake.lastFrameAt = now;
+  const smooth = THREE.MathUtils.smoothstep;
+  const reduce = reducedMotion.matches;
+  const closedAt = reduce ? 120 : 210;
+  const reopenAt = reduce ? 190 : 330;
+  const duration = reduce ? 500 : 1600;
+  if (!bagWake.shepherd.visible && bagWake.elapsed >= closedAt) {
+    bagWake.elapsed = closedAt;
+    renderWakeOverlay(0, 0, 1);
+    startShepherdSeatedAnimation(bagWake.shepherd);
+    bagWake.shepherd.visible = true;
+    return;
+  }
+
+  const { elapsed } = bagWake;
+  if (elapsed >= duration) {
+    bagWake = null;
+    if (wakeFocus) wakeFocus.hidden = true;
+    return;
+  }
+
+  const opening = reduce ? 1
+    : 1 - smooth(elapsed, 0, closedAt) + smooth(elapsed, reopenAt, 1320);
+  const defocus = !reduce && elapsed >= reopenAt ? 1 - smooth(elapsed, 530, duration) : 0;
+  const darkness = reduce
+    ? smooth(elapsed, 0, closedAt) * (1 - smooth(elapsed, reopenAt, duration))
+    : 0.22 * defocus;
+  const eyelidSoftness = reduce ? 0 : 0.075 + 0.11 * defocus;
+  renderWakeOverlay(opening, eyelidSoftness, darkness);
+
+  if (wakeFocus) {
+    wakeFocus.hidden = immersive || defocus === 0;
+    if (!wakeFocus.hidden) {
+      wakeFocus.style.setProperty("--wake-blur", `${(18 * defocus).toFixed(2)}px`);
+    }
+  }
 }
 
 window.THREE = THREE;
@@ -1160,25 +1213,30 @@ const narrative = createNarrativeController({
   },
   revealShepherd: (model) => {
     if (!model || model.visible) return;
-    model.userData.arrivalTarget = model.position.clone();
-    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion).normalize();
-    model.position.copy(model.userData.arrivalTarget).addScaledVector(forward, -SHEPHERD_WALK_DISTANCE);
-    model.userData.arrivalPrepared = true;
-    prepareShepherdStandingPose(model);
-    model.visible = true;
-    playRevealFlash();
+    bagWake = { shepherd: model, lastFrameAt: null, elapsed: 0 };
     renderEnabled = true;
     lastMoved = performance.now();
   },
-  animateArrival: (model, { movePlayer = true, animateShepherd = true } = {}) => {
-    if (movePlayer) enterSeatedView();
-    if (model && animateShepherd) return playShepherdAnimation(model);
-    return Promise.resolve();
-  },
+  enterSeatedView,
   pickupBag: pickUpNarrativeBag,
   setBagOwned: (owned) => inventory?.setBagOwned(owned),
   animateHandoff: animateBagHandoff,
   animateDeparture: playShepherdDeparture,
+  setShepherdSpeaking: (model, speaking) => {
+    const state = shepherdAnimationStates.get(model);
+    if (!state?.speakingAction || state.departing) return;
+    state.speaking = speaking;
+    state.nextTalkingAt = speaking ? state.mixer.time + 7 : Infinity;
+    if (speaking && state.seatedAction !== state.disapprovalAction) {
+      crossFadeShepherdSeat(state, state.talkAction);
+    } else if (!speaking && state.seatedAction === state.speakingAction) {
+      crossFadeShepherdSeat(state, state.talkAction);
+    }
+  },
+  animateWrongChoice: (model) => {
+    const state = shepherdAnimationStates.get(model);
+    crossFadeShepherdSeat(state, state?.disapprovalAction);
+  },
   showMap: showCorsicaMap,
   showRope,
   showCollectible: showCollectibleCard,
@@ -1290,6 +1348,7 @@ function updateMovement(xrFrame) {
       xrMovementStart = localFrame.position.clone();
       xrMovementRotation = localFrame.quaternion.clone();
       const centerOffset = xrMovementCenter.clone().applyQuaternion(xrMovementRotation);
+      xrPlayerPosition.copy(xrMovementStart).add(centerOffset);
       movementPerimeter.position.set(
         xrMovementStart.x + centerOffset.x,
         0.015,
@@ -1308,6 +1367,14 @@ function updateMovement(xrFrame) {
       offsetZ * scale - offsetZ
     ).applyQuaternion(xrMovementRotation);
     localFrame.position.copy(xrMovementStart).add(correction);
+    xrPlayerTarget.set(viewerPosition.x, viewerPosition.y, viewerPosition.z)
+      .applyQuaternion(xrMovementRotation).add(localFrame.position);
+    const targetX = xrPlayerTarget.x;
+    const targetZ = xrPlayerTarget.z;
+    if (campfireObstacle) stopAtObstacle(xrPlayerPosition, xrPlayerTarget, campfireObstacle);
+    localFrame.position.x += xrPlayerTarget.x - targetX;
+    localFrame.position.z += xrPlayerTarget.z - targetZ;
+    xrPlayerPosition.copy(xrPlayerTarget);
     return;
   }
 
@@ -1465,14 +1532,15 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
   for (const walk of activeWalks.values()) {
     walk.elapsed = Math.min(walk.elapsed + animationDelta, walk.duration);
     const progress = walk.duration > 0 ? walk.elapsed / walk.duration : 1;
-    walk.model.position.lerpVectors(
-      walk.startPosition,
-      walk.finalPosition,
-      progress
-    );
+    walk.model.position.lerpVectors(walk.startPosition, walk.finalPosition, progress);
   }
   for (const mixer of activeAnimationMixers) {
     mixer.update(animationDelta);
+    const state = shepherdAnimationStates.get(mixer.getRoot());
+    if (state?.mixer === mixer && state.speaking && state.seatedAction === state.talkAction
+      && mixer.time >= state.nextTalkingAt) {
+      crossFadeShepherdSeat(state, state.speakingAction);
+    }
   }
   advanceNarrativeVisuals(animationDelta);
   if (activeAnimationMixers.size > 0) {
@@ -1506,7 +1574,11 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
     lastMoved = performance.now();
   }
 
-  if (!renderer.xr.isPresenting) controls.update(localFrame, camera);
+  if (!renderer.xr.isPresenting) {
+    previousPlayerPosition.copy(localFrame.position);
+    controls.update(localFrame, camera);
+    if (campfireObstacle) stopAtObstacle(previousPlayerPosition, localFrame.position, campfireObstacle);
+  }
   clampSeatedViewPitch();
   updateMovement(xrFrame);
   updateSeatedCameraTransition(animationDelta);
@@ -1536,7 +1608,7 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
       || (loadingOverlay && !loadingOverlay.hidden);
   }
   const sevenFiguresFrame = sevenFigures.update(now / 1000, audio.getFr4Time(), worldVisible);
-  if ((renderEnabled || xr.session || ambientAnimationFrame || sevenFiguresFrame) && worldVisible) {
+  if ((renderEnabled || bagWake || xr.session || ambientAnimationFrame || sevenFiguresFrame) && worldVisible) {
     campfireStory?.update(animationDelta, camera, audio.getFr3Time(), renderer.xr.isPresenting);
     if (campfireLight.parent) {
       const seconds = time * 0.001;
@@ -1564,6 +1636,8 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
       renderer.render(heldMapOverlayScene, camera);
       renderer.autoClear = autoClear;
     }
+    renderBagWake(now, renderer.xr.isPresenting);
+    clearTimeout(loadingNotice);
     if (loadingOverlay && !loadingOverlay.hidden) {
       loadingOverlay.hidden = true;
     }

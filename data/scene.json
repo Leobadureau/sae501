@@ -29,6 +29,7 @@
       "fireAnimation": {
         "clip": "Take 001",
         "hideGeometry": ["Ashes", "Log_Grate", "Logs"],
+        "collisionGeometry": "Logs",
         "faceCamera": true
       },
       "interactive": false,
@@ -52,7 +53,7 @@
       "visible": false,
       "interactive": true,
       "transform": {
-        "translation": [-1.5, 0.2, -9.3],
+        "translation": [-1.5, 0.12, -9.3],
         "quaternion": [0, 0.4, 0, 0.7071],
         "scale": [2, 2, 2]
       }

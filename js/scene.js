@@ -62,3 +62,62 @@ const spark = new SparkRenderer({
 });
 scene.add(spark);
 localFrame.add(camera);
+
+export function createWakeOverlay() {
+  const overlay = new THREE.Scene();
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      opening: { value: 0 },
+      softness: { value: 0 },
+      darkness: { value: 1 },
+    },
+    vertexShader: `
+      varying vec2 screenPosition;
+      void main() {
+        screenPosition = position.xy;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 screenPosition;
+      uniform float opening;
+      uniform float softness;
+      uniform float darkness;
+
+      void main() {
+        float x = screenPosition.x;
+        float y = screenPosition.y;
+        float curve = sqrt(1.0 - 0.9 * x * x);
+        float flatten = smoothstep(0.65, 1.0, opening);
+        float center = (0.055 * x + 0.045 * x * x - 0.06) * (1.0 - flatten);
+        float upper = center + mix(1.65 * opening * curve, 1.25, flatten);
+        float lower = center - mix(0.68 * opening * curve, 1.25, flatten);
+        float edge = min(upper - y, y - lower);
+        float feather = softness + 0.018;
+        float visible = smoothstep(-feather, feather, edge) * smoothstep(0.0, 0.08, opening);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - visible * (1.0 - darkness));
+      }
+    `,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  overlay.add(quad);
+
+  return function renderWakeOverlay(opening, softness, darkness) {
+    material.uniforms.opening.value = opening;
+    material.uniforms.softness.value = softness;
+    material.uniforms.darkness.value = darkness;
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      // Three renders the clip-space quad in each XR eye viewport.
+      renderer.render(overlay, camera);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
+  };
+}
