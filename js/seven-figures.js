@@ -29,7 +29,7 @@ function drapedGeometry(profile, phase, folds) {
         + 0.43 * Math.cos(angle * 13 - phase - y * 2.4);
       const radius = 1 + folds * fold;
       vertices.push(shiftX + Math.sin(angle) * width * radius,
-        y + folds * 0.12 * fold, shiftZ + Math.cos(angle) * depth * radius);
+        y + folds * width * 0.45 * fold, shiftZ + Math.cos(angle) * depth * radius);
     }
   }
   for (let i = 0; i < profile.length - 1; i++) {
@@ -55,7 +55,7 @@ function makeFigure(index) {
 
   const phase = index * 1.73;
   const clock = { value: 0 };
-  const material = new THREE.MeshBasicMaterial({ vertexColors: true, alphaHash: true });
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.clothTime = clock;
     shader.vertexShader = "uniform float clothTime;\n" + shader.vertexShader.replace(
@@ -67,64 +67,27 @@ function makeFigure(index) {
     );
   };
 
-  const moon = new THREE.Vector3(-0.3, 0.8, 0.42).normalize();
-  const fire = new THREE.Vector3(CLEARING.x - x, 0.5, CLEARING.z - z);
-  const warmth = 1 / (1 + fire.lengthSq() * 0.15);
-  fire.normalize();
-  const normal = new THREE.Vector3();
-  const linen = new THREE.Color(0xbbb8aa);
-  const shadow = new THREE.Color(0x332e2b);
-
-  function addFabric(geometry, dark = false) {
-    const normals = geometry.getAttribute("normal");
-    const positions = geometry.getAttribute("position");
-    const colors = [];
-    for (let i = 0; i < positions.count; i++) {
-      normal.fromBufferAttribute(normals, i).applyAxisAngle(THREE.Object3D.DEFAULT_UP, root.rotation.y);
-      const moonlight = Math.max(0, normal.dot(moon));
-      const firelight = Math.max(0, normal.dot(fire)) * warmth;
-      const shade = (0.25 + 0.38 * moonlight)
-        * (0.94 + 0.06 * Math.sin(i * 2.17 + phase));
-      const color = (dark ? shadow : linen).clone().multiplyScalar(shade);
-      if (!dark) {
-        color.r += firelight * 0.37;
-        color.g += firelight * 0.19;
-        color.b += firelight * 0.07;
-      }
-      colors.push(color.r, color.g, color.b);
-    }
-    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    root.add(new THREE.Mesh(geometry, material));
+  // A continuous contour keeps opacity uniform across the hood, shoulders and sleeves.
+  const geometry = drapedGeometry([
+    [-.025, .27, .21], [.10, .28, .22], [.36, .245, .20],
+    [.65, .225, .18], [.79, .23, .165], [.87, .27, .16],
+    [1.01, .285, .157], [1.23, .275, .15], [1.37, .246, .147],
+    [1.43, .222, .143], [1.47, .175, .132], [1.5, .119, .114],
+    [1.54, .112, .127, 0, .009], [1.62, .124, .143, 0, .018],
+    [1.69, .119, .13, 0, .021], [1.75, .098, .106, 0, .017],
+    [1.79, .063, .068, 0, .009], [1.81, 0, 0],
+  ], phase, .036);
+  const shadow = new THREE.Color(0x10151e);
+  const positions = geometry.getAttribute("position");
+  const colors = [];
+  for (let i = 0; i < positions.count; i++) {
+    const hem = THREE.MathUtils.smoothstep(positions.getY(i), .02, .83);
+    colors.push(shadow.r, shadow.g, shadow.b, hem);
   }
-
-  addFabric(drapedGeometry([
-    [-0.025, 0.27, 0.21], [0.09, 0.28, 0.22], [0.32, 0.24, 0.21],
-    [0.6, 0.21, 0.18], [0.88, 0.185, 0.15], [1.12, 0.174, 0.13],
-    [1.37, 0.216, 0.144], [1.46, 0.197, 0.138], [1.54, 0.087, 0.09],
-  ], phase, 0.11));
-  // Sleeves run from the shoulders into the folds at the sides of the robe.
-  for (const side of [-1, 1]) {
-    addFabric(drapedGeometry([
-      [0.83, 0.057, 0.068, side * 0.21, 0.036], [0.93, 0.070, 0.071, side * 0.23],
-      [1.12, 0.076, 0.084, side * 0.23], [1.29, 0.083, 0.09, side * 0.21],
-      [1.43, 0.077, 0.081, side * 0.16], [1.47, 0.014, 0.03, side * 0.13],
-    ], phase + side, 0.095));
-  }
-  addFabric(drapedGeometry([
-    [1.29, 0.227, 0.152], [1.36, 0.233, 0.155], [1.44, 0.215, 0.145],
-    [1.51, 0.117, 0.104], [1.56, 0.083, 0.093],
-  ], phase, 0.10));
-
-  // The cut-out of the hood faces +Z, with the head recessed behind its rim.
-  const hood = new THREE.SphereGeometry(1, 32, 18, 0, Math.PI * 2, 0.86, Math.PI - 0.86);
-  hood.rotateX(Math.PI / 2);
-  hood.scale(0.119, 0.173, 0.175);
-  hood.translate(0, 1.645, -0.025);
-  addFabric(hood);
-  const head = new THREE.SphereGeometry(1, 20, 12);
-  head.scale(0.093, 0.133, 0.112);
-  head.translate(0, 1.634, -0.027);
-  addFabric(head, true);
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  const silhouette = new THREE.Mesh(geometry, material);
+  silhouette.renderOrder = 6;
+  root.add(silhouette);
 
   return { root, material, clock, phase };
 }
@@ -279,7 +242,7 @@ export function createSevenFigures(scene, listener, audio) {
         const opacity = fade * entry;
         root.position.y = PLACEMENTS[index][1] - 0.85 * root.scale.y * (1 - entry);
         root.visible = opacity > 0;
-        material.opacity = 0.90 * opacity;
+        material.opacity = 0.49 * opacity;
         clock.value = elapsed + phase;
       });
       audio.setMusicDucking(1 - 0.28 * envelope);
