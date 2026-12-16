@@ -24,7 +24,6 @@ import {
   SEATED_MAX_LOOK_UP,
   MOVEMENT_RADIUS,
   scene,
-  movementPerimeter,
   camera,
   audioListener,
   renderer,
@@ -118,7 +117,6 @@ function enterPcMode(event) {
   xrButton.hidden = true;
   xrTipsBanner?.hide();
   camera.position.y = PC_CAMERA_HEIGHT_OFFSET;
-  movementPerimeter.visible = false;
   stopMarkerCamera();
 
   renderer.setClearAlpha(1);
@@ -1345,7 +1343,6 @@ let lastDir = new THREE.Vector3();
 
 function updateMovement(xrFrame) {
   if (renderer.xr.isPresenting) {
-    movementPerimeter.visible = true;
     const referenceSpace = renderer.xr.getReferenceSpace();
     const viewerPose = referenceSpace && xrFrame?.getViewerPose(referenceSpace);
     if (!viewerPose) return;
@@ -1387,11 +1384,6 @@ function updateMovement(xrFrame) {
       xrMovementRotation = localFrame.quaternion.clone();
       const centerOffset = xrMovementCenter.clone().applyQuaternion(xrMovementRotation);
       xrPlayerPosition.copy(xrMovementStart).add(centerOffset);
-      movementPerimeter.position.set(
-        xrMovementStart.x + centerOffset.x,
-        0.015,
-        xrMovementStart.z + centerOffset.z
-      );
       return;
     }
 
@@ -1419,9 +1411,7 @@ function updateMovement(xrFrame) {
   xrMovementCenter = null;
   xrMovementStart = null;
   xrMovementRotation = null;
-  movementPerimeter.visible = !markerDetection.pcMode;
   if (!markerDetection.pcMode) {
-    movementPerimeter.position.set(SPAWN_POSITION.x, 0.015, SPAWN_POSITION.z);
     const offsetX = localFrame.position.x - SPAWN_POSITION.x;
     const offsetZ = localFrame.position.z - SPAWN_POSITION.z;
     const distance = Math.hypot(offsetX, offsetZ);
@@ -1477,7 +1467,6 @@ const xr = new SparkXr({
     audio.unlockSpatialAudio();
     renderEnabled = true;
     lastMoved = performance.now();
-    movementPerimeter.visible = true;
     renderer.setClearAlpha(xr.mode === "immersive-ar" ? 0 : 1);
     xrButton.textContent = "Quitter la VR";
   },
@@ -1496,7 +1485,6 @@ const xr = new SparkXr({
     if (seatedViewActive) applyDesktopSeatedView();
     renderEnabled = true;
     lastMoved = performance.now();
-    movementPerimeter.visible = !markerDetection.pcMode;
     renderer.setClearAlpha(1);
     for (const interactionController of xrInteractionControllers) {
       interactionController.grabbed = null;

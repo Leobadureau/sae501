@@ -19,21 +19,6 @@ export const SEATED_MAX_LOOK_UP = THREE.MathUtils.degToRad(75);
 export const MOVEMENT_RADIUS = 2;
 
 export const scene = new THREE.Scene();
-export const movementPerimeter = new THREE.Mesh(
-  new THREE.RingGeometry(MOVEMENT_RADIUS - 0.035, MOVEMENT_RADIUS, 96),
-  new THREE.MeshBasicMaterial({
-    color: 0xffc857,
-    transparent: true,
-    opacity: 0.85,
-    depthTest: false,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  })
-);
-movementPerimeter.rotation.x = -Math.PI / 2;
-movementPerimeter.position.set(SPAWN_POSITION.x, 0.015, SPAWN_POSITION.z);
-movementPerimeter.renderOrder = 999;
-scene.add(movementPerimeter);
 
 export const camera = new THREE.PerspectiveCamera(
   70,
