@@ -123,6 +123,8 @@ export function createNightAir(scene, fire, shepherd) {
     phase: Math.random(), life: 1.4 + Math.random() * 2.6,
     angle: Math.random() * Math.PI * 2, size: .016 + Math.random() * .025
   }));
+  const nextBreathInterval = () => THREE.MathUtils.randFloat(4.3, 5.8);
+  let breathInterval = nextBreathInterval();
   let time = 0, cycle = 0;
 
   return function update(delta) {
@@ -161,7 +163,11 @@ export function createNightAir(scene, fire, shepherd) {
     }
     // Sample the animated head only at emission. Exhaled air then drifts independently.
     const previous = cycle;
-    cycle = (cycle + dt) % 3.8;
+    cycle += dt;
+    if (cycle >= breathInterval) {
+      cycle -= breathInterval;
+      breathInterval = nextBreathInterval();
+    }
     let active = false;
     puffs.forEach((puff, i) => {
       const release = .25 + i * .12;

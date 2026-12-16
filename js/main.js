@@ -48,7 +48,6 @@ const pcModeButton = document.getElementById("pc-mode");
 const arModeButton = document.getElementById("ar-mode");
 const musicToggle = document.getElementById("music-toggle");
 const xrButton = document.getElementById("vr-button");
-const xrStatus = document.getElementById("xr-status");
 const xrTipsBanner = createXrTipsBanner(THREE, camera);
 const xrTipMessages = {
   1: "Pincez la sacoche pour la saisir.",
@@ -1446,10 +1445,6 @@ const xr = new SparkXr({
     xrReady = true;
     xrSupported = supported;
     xrButton.hidden = !supported || !markerDetection.locked || markerDetection.pcMode;
-    if (markerDetection.locked && !supported) {
-      xrStatus.textContent = "La réalité augmentée immersive n’est pas prise en charge par cet appareil.";
-      xrStatus.hidden = false;
-    }
   },
   onEnterXr: () => {
     if (xrTipStep === 0) xrTipStep = 1;
@@ -1583,9 +1578,6 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
       if (xrReady && xrSupported) {
         xrButton.textContent = "Rentrer en VR";
         xrButton.hidden = markerDetection.pcMode;
-      } else if (xrReady) {
-        xrStatus.textContent = "La réalité augmentée immersive n’est pas prise en charge par cet appareil.";
-        xrStatus.hidden = false;
       }
     } else {
       setWorldVisible(false);
