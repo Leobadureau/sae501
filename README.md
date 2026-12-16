@@ -4,13 +4,7 @@ Expérience web en 3D pour ordinateur et casque compatible WebXR. La scène util
 
 ## Lancer le projet
 
-Le projet doit être servi en HTTP ou HTTPS. Depuis ce dossier, démarrez par exemple le serveur Python intégré :
-
-```bash
-python3 -m http.server 8000
-```
-
-Ouvrez ensuite <http://localhost:8000>. Pour accéder à la caméra ou à WebXR depuis un autre appareil, utilisez une connexion HTTPS.
+URL de l'expérience: https://leobadureau.github.io/sae501/
 
 ## Organisation
 
