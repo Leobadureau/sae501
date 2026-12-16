@@ -1,6 +1,6 @@
 # Aldilà — expérience narrative
 
-Expérience web en 3D pour ordinateur et casque compatible WebXR. La scène utilise Three.js et SparkJS, chargés depuis leurs CDN via la carte d’import HTML.
+Expérience web en 3D pour ordinateur et casque VR. La scène utilise Three.js et SparkJS.
 
 ## Lancer le projet
 
