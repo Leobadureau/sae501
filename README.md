@@ -27,7 +27,3 @@ URL de l'expérience: https://leobadureau.github.io/sae501/
 
 - **PC** : lance directement l’expérience sur ordinateur.
 - **VR** : active le mode caméra et attend la détection du marqueur avant l’entrée en AR.
-- **Casque** : pointez le contrôleur ou une main vers la sacoche et utilisez la gâchette pour déclencher la révélation du berger.
-- Le bouton de musique permet d’activer ou de couper les sons après le démarrage de l’expérience.
-
-Le mode PC peut aussi être ouvert directement avec `?pc`. L’accès caméra et WebXR dépend du navigateur et de l’appareil.
