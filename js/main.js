@@ -36,6 +36,8 @@ const RENDER_TIMEOUT_MS = 5 * 1000;
 const LOAD_NOTICE_MS = 60_000;
 const URL_BASE = ".";
 const XR_RENDER_SCALE = 1.5;
+const REQUIRE_VR_CARD = false;
+let xrSupported = false;
 const markerOverlay = document.getElementById("marker-overlay");
 const modeOverlay = document.getElementById("mode-overlay");
 const loadingOverlay = document.getElementById("loading-overlay");
@@ -131,8 +133,22 @@ arModeButton?.addEventListener("click", () => {
   audio.unlockSpatialAudio();
   if (modeOverlay) modeOverlay.hidden = true;
   if (!worldAssetsReady) watchWorldLoading();
-  setupMarkerDetection();
+  if (REQUIRE_VR_CARD) {
+    setupMarkerDetection();
+    return;
+  }
+  if (!worldAssetsReady && loadingOverlay) loadingOverlay.hidden = false;
+  unlockVrWorld();
 });
+
+function unlockVrWorld() {
+  markerDetection.locked = true;
+  markerDetection.enabled = false;
+  renderer.setClearAlpha(markerDetection.video ? 0 : 1);
+  setWorldVisible(true);
+  xrButton.textContent = "Entrer en VR";
+  xrButton.hidden = !xrSupported || markerDetection.pcMode;
+}
 
 function setWorldVisible(visible) {
   if (!visible) audio.onWorldHidden();
@@ -146,7 +162,7 @@ function setWorldVisible(visible) {
 const startInPcMode = new URLSearchParams(window.location.search).has("pc");
 if (startInPcMode) {
   enterPcMode();
-} else {
+} else if (REQUIRE_VR_CARD) {
   markerOverlay.textContent = "Choisissez un mode pour commencer.";
   updateMarkerOverlay(false);
 }
@@ -1418,8 +1434,6 @@ function updateMovement(xrFrame) {
   if (!seatedViewActive) localFrame.position.y = SPAWN_POSITION.y;
 }
 
-let xrReady = false;
-let xrSupported = false;
 let xrMovementCenter = null;
 let xrMovementStart = null;
 let xrMovementRotation = null;
@@ -1442,7 +1456,7 @@ const xr = new SparkXr({
   },
   element: xrButton,
   onReady: (supported) => {
-    xrReady = true;
+    xrButton.textContent = "Entrer en VR";
     xrSupported = supported;
     xrButton.hidden = !supported || !markerDetection.locked || markerDetection.pcMode;
   },
@@ -1571,14 +1585,7 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
     const markerFound = detectMarkerFrame();
 
     if (markerFound) {
-      markerDetection.locked = true;
-      markerDetection.enabled = false;
-      renderer.setClearAlpha(0);
-      setWorldVisible(true);
-      if (xrReady && xrSupported) {
-        xrButton.textContent = "Rentrer en VR";
-        xrButton.hidden = markerDetection.pcMode;
-      }
+      unlockVrWorld();
     } else {
       setWorldVisible(false);
     }
