@@ -23,6 +23,10 @@ URL de l'expérience: https://leobadureau.github.io/sae501/
 - `data/scene.json` : manifeste de scène, modèles, sons et transformations.
 - `assets/` : images, modèles, sons et scène Gaussian splat.
 
+## Évolution prévue
+
+Je prévois de remplacer le système actuel de détection par AR.js NFT pour reconnaître la même carte (`Carte_Berger.jpg`) avant de lancer l'expérience immersive.
+
 ## Modes et commandes
 
 - **PC** : lance directement l’expérience sur ordinateur.
