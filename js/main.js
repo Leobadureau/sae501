@@ -1,3 +1,5 @@
+import { createFireVolume } from "./fire-volume.js";
+import { createNightAir } from "./night-air.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
@@ -64,6 +66,7 @@ let inventory = null;
 const sevenFigures = createSevenFigures(scene, audioListener, audio);
 const sevenFiguresTest = document.getElementById("seven-figures-test");
 let campfireStory = null;
+let fireModel, shepherdModel, updateFire;
 let campfireObstacle = null;
 const previousPlayerPosition = new THREE.Vector3();
 const xrPlayerTarget = new THREE.Vector3();
@@ -929,6 +932,23 @@ function collectNarrativeReward() {
 
 async function loadMesh(mesh) {
   try {
+    // Keep the original FBX available for side-by-side testing with ?fire=fbx.
+    if (mesh.fireAnimation && new URLSearchParams(location.search).get("fire") !== "fbx") {
+      const anchor = new THREE.Group();
+      anchor.position.fromArray(mesh.transform.translation);
+      scene.add(anchor);
+      fireModel = anchor;
+      updateFire = createFireVolume(scene, anchor.position);
+      campfireStory = createCampfireStory(scene, anchor);
+      campfireLight.position.copy(anchor.position);
+      campfireLight.position.y += .42;
+      scene.add(campfireLight);
+      // Original Logs bounds in metres, including player clearance.
+      campfireObstacle = new THREE.Box3(
+        new THREE.Vector3(-.97, 0, -.73), new THREE.Vector3(.97, 2.13, .61)
+      ).translate(anchor.position);
+      return anchor;
+    }
     const isFbx = mesh.filename.toLowerCase().endsWith(".fbx");
     const loader = isFbx ? fbxLoader : gltfLoader;
 
@@ -985,8 +1005,10 @@ async function loadMesh(mesh) {
 
     scene.add(model);
     loadedModels.set(mesh.filename, model);
+    if (isShepherd) shepherdModel = model;
     if (mesh.fireAnimation) {
       playAmbientAnimation(model, mesh.fireAnimation.clip);
+      fireModel = model;
       campfireStory = createCampfireStory(scene, model);
       model.getWorldPosition(campfireLight.position);
       campfireLight.position.y += 0.42;
@@ -1079,6 +1101,7 @@ if (!markerDetection.pcMode) {
   if (loadingOverlay) loadingOverlay.hidden = true;
 }
 
+const updateNightAir = fireModel ? createNightAir(scene, fireModel, shepherdModel) : null;
 const renderWakeOverlay = createWakeOverlay();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let bagWake = null;
@@ -1516,7 +1539,7 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
   const animationDelta = animationClock.getDelta();
   let ambientAnimationFrame = false;
   if (
-    ambientAnimationMixers.size > 0
+    (updateFire || ambientAnimationMixers.size > 0)
     && time - lastAmbientAnimationUpdate >= 50
   ) {
     const ambientDelta = lastAmbientAnimationUpdate === 0
@@ -1609,6 +1632,7 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
   }
   const sevenFiguresFrame = sevenFigures.update(now / 1000, audio.getFr4Time(), worldVisible);
   if ((renderEnabled || bagWake || xr.session || ambientAnimationFrame || sevenFiguresFrame) && worldVisible) {
+    updateNightAir?.(animationDelta);
     campfireStory?.update(animationDelta, camera, audio.getFr3Time(), renderer.xr.isPresenting);
     if (campfireLight.parent) {
       const seconds = time * 0.001;
@@ -1618,6 +1642,7 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
           + 0.03 * Math.sin(seconds * 21.3 + 2.4)
       );
     }
+    updateFire?.(time * .001, campfireLight.intensity / CAMPFIRE_LIGHT_INTENSITY, renderer.xr.isPresenting);
     syncHeldNarrativeMapOverlay();
     renderer.render(scene, camera);
     if (renderer.xr.isPresenting) {
