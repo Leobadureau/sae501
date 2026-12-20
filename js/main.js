@@ -8,7 +8,8 @@ import { SplatMesh, SparkControls, SparkXr, utils } from "@sparkjsdev/spark";
 import { addModelGlow, convertToBasicMaterials, convertToShepherdMaterials, waitForModelTextures } from "./model-materials.js?v=campfire-light-v2";
 import { stopAtObstacle } from "./movement-collision.js";
 import { createMarkerDetection } from "./marker-detection.js?v=lower-scan-latency-20261116";
-import { createAudioSystem } from "./audio.js?v=seven-figures";
+import { createAudioSystem } from "./audio.js?v=mouth-1";
+import { prepareShepherdMouth } from "./shepherd-mouth.js";
 import { createSevenFigures } from "./seven-figures.js?v=rising-clearing-fog";
 import { createCampfireStory } from "./campfire-story.js?v=canvas-smoke-v5b";
 import { createInteractionSystem } from "./interactions.js?v=vr-map-overlay-hands-20261118";
@@ -67,6 +68,7 @@ const sevenFigures = createSevenFigures(scene, audioListener, audio);
 const sevenFiguresTest = document.getElementById("seven-figures-test");
 let campfireStory = null;
 let fireModel, shepherdModel, updateFire;
+let updateShepherdMouth;
 let campfireObstacle = null;
 const previousPlayerPosition = new THREE.Vector3();
 const xrPlayerTarget = new THREE.Vector3();
@@ -978,6 +980,9 @@ async function loadMesh(mesh) {
       configureAnimatedFire(model, mesh.fireAnimation);
     } else if (isShepherd) {
       convertToShepherdMaterials(model);
+      prepareShepherdMouth(model)
+        .then((update) => { updateShepherdMouth = update; })
+        .catch((error) => console.warn("Keeping the original shepherd face.", error));
       try {
         const clipUrl = new URL("../assets/models/old man 3d model/sitting-mixamo.animation.json?v=shepherd-talking", import.meta.url);
         const response = await fetch(clipUrl);
@@ -1562,6 +1567,7 @@ renderer.setAnimationLoop(function animate(time, xrFrame) {
       crossFadeShepherdSeat(state, state.speakingAction);
     }
   }
+  updateShepherdMouth?.(audio.getNarration(), audioListener.context.currentTime);
   advanceNarrativeVisuals(animationDelta);
   if (activeAnimationMixers.size > 0) {
     renderEnabled = true;

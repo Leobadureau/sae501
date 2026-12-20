@@ -9,6 +9,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
   const pendingTriggeredSounds = new Set();
   const activeNarrationSounds = new Set();
   let narrationBuffers = [];
+  let narration = null;
   let fr3StartedAt = null;
   let fr4StartedAt = null;
   let musicDucking = 1;
@@ -165,6 +166,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
       sound.onEnded = () => {
         handleThreeEnded();
         activeNarrationSounds.delete(sound);
+        if (narration?.sound === sound) narration = null;
         if (index === 2) fr3StartedAt = null;
         if (index === 3) fr4StartedAt = null;
         model.remove(sound);
@@ -177,6 +179,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
           return;
         }
         sound.play();
+        narration = { index, sound, startedAt: sound._startedAt };
         if (index === 2) {
           fr3StartedAt = sound._startedAt;
           scheduleFr3Sounds(fr3StartedAt);
@@ -303,6 +306,7 @@ export function createAudioSystem({ THREE, audioListener, scene, renderer, music
     loadNarration,
     onWorldHidden: () => setWorldVisible(false),
     playNarration,
+    getNarration: () => narration,
     getFr3Time: () => fr3StartedAt === null ? null : audioListener.context.currentTime - fr3StartedAt,
     getFr4Time: () => fr4StartedAt === null ? null : audioListener.context.currentTime - fr4StartedAt,
     setMusicDucking,
